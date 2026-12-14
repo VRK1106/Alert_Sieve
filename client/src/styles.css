@@ -71,5 +71,7 @@ button.small { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
 .funnel-step.needs-human .stat-value { color: var(--critical); }
 .funnel-arrow { align-self: center; color: var(--muted); }
 
+/* Incidents filter */
+.link-button { background: none; color: var(--accent); padding: 0; }
 a.funnel-step { color: inherit; text-decoration: none; }
 a.funnel-step:hover { background: #fdecea; }

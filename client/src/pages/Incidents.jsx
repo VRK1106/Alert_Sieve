@@ -1,19 +1,31 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useApi } from '../api/useApi.js';
 import { Badge, ErrorBox, Loading, formatTime } from '../components/ui.jsx';
 
 export default function Incidents() {
-  const [status, setStatus] = useState('');
+  // Filters live in the URL, so the Overview can link to ?status=open and a filtered view can be shared.
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') || '';
+  const service = params.get('service') || '';
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState([]);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
-  const { data, error, loading, reload } = useApi(() => api.incidents({ status, page, limit: 20 }), [status, page]);
+  const { data, error, loading, reload } = useApi(() => api.incidents({ status, service, page, limit: 20 }), [status, service, page]);
 
   const items = data?.items || [];
   const allSelected = items.length > 0 && items.every((i) => selected.includes(i._id));
+
+  function setFilter(name, value) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next);
+    setPage(1);
+    setSelected([]);
+  }
 
   function toggleOne(id) {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -58,7 +70,7 @@ export default function Incidents() {
           </button>
           <label>
             Status{' '}
-            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); setSelected([]); }}>
+            <select value={status} onChange={(e) => setFilter('status', e.target.value)}>
               <option value="">All</option>
               <option value="open">Open</option>
               <option value="acknowledged">Acknowledged</option>
@@ -67,6 +79,12 @@ export default function Incidents() {
           </label>
         </div>
       </div>
+      {service && (
+        <p className="small">
+          Service: <strong>{service}</strong>{' '}
+          <button className="link-button small" onClick={() => setFilter('service', '')}>Show all services</button>
+        </p>
+      )}
       <ErrorBox message={error || actionError} />
       {loading && !data ? (
         <Loading />
@@ -93,7 +111,11 @@ export default function Incidents() {
                       />
                     </td>
                     <td><Link to={`/incidents/${inc._id}`}>{inc.title}</Link></td>
-                    <td>{inc.service}</td>
+                    <td>
+                      <button className="link-button" onClick={() => setFilter('service', inc.service)}>
+                        {inc.service}
+                      </button>
+                    </td>
                     <td><Badge value={inc.severity} /></td>
                     <td><Badge value={inc.status} /></td>
                     <td className="small">{inc.handledBy === 'model' ? 'Model' : 'Manual'}</td>
