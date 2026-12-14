@@ -16,10 +16,11 @@ import { Alert, Incident, LearnedPolicy } from '../models/index.js';
 const toMinutes = (ms) => (ms == null ? null : Math.round((ms / 60_000) * 10) / 10);
 
 export async function getSummary() {
-  const [rawAlerts, incidents, openIncidents, flappingAlerts, modelHandledIncidents, learnedPoliciesCount, timingRows] = await Promise.all([
+  const [rawAlerts, incidents, openIncidents, needsHumanIncidents, flappingAlerts, modelHandledIncidents, learnedPoliciesCount, timingRows] = await Promise.all([
     Alert.countDocuments(),
     Incident.countDocuments(),
     Incident.countDocuments({ status: { $ne: 'resolved' } }),
+    Incident.countDocuments({ status: 'open' }), // nobody (human or model) has acknowledged it
     Alert.countDocuments({ flapping: true }),
     Incident.countDocuments({ handledBy: 'model' }),
     LearnedPolicy.countDocuments(),
@@ -60,6 +61,7 @@ export async function getSummary() {
     rawAlerts,
     incidents,
     openIncidents,
+    needsHumanIncidents,
     flappingAlerts,
     modelHandledIncidents,
     learnedPoliciesCount,

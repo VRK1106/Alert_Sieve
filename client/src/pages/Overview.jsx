@@ -1,8 +1,36 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useApi } from '../api/useApi.js';
 import AlertsChart from '../components/AlertsChart.jsx';
 import { ErrorBox, Loading, StatCard } from '../components/ui.jsx';
+
+// The storm, step by step: what came in, what was filtered, what is left for a human.
+function Funnel({ s }) {
+  const steps = [
+    { label: 'Raw alerts', value: s.rawAlerts },
+    { label: 'Flapping, suppressed', value: s.flappingAlerts },
+    { label: 'Incidents', value: s.incidents },
+    { label: 'Handled by the model', value: s.modelHandledIncidents },
+  ];
+  return (
+    <div className="funnel">
+      {steps.map((step) => (
+        <Fragment key={step.label}>
+          <div className="funnel-step">
+            <div className="stat-label">{step.label}</div>
+            <div className="stat-value">{step.value}</div>
+          </div>
+          <span className="funnel-arrow" aria-hidden="true">›</span>
+        </Fragment>
+      ))}
+      <Link to="/incidents?status=open" className="funnel-step needs-human">
+        <div className="stat-label">Needs a human</div>
+        <div className="stat-value">{s.needsHumanIncidents}</div>
+      </Link>
+    </div>
+  );
+}
 
 export default function Overview() {
   const summary = useApi(() => api.summary());
@@ -51,15 +79,14 @@ export default function Overview() {
         <Loading />
       ) : (
         s && (
-          <div className="grid">
-            <StatCard label="Raw alerts" value={s.rawAlerts} />
-            <StatCard label="Incidents" value={s.incidents} hint={`${s.openIncidents} still open`} />
-            <StatCard label="Noise removed" value={`${s.reductionPct}%`} hint="1 - incidents / alerts" />
-            <StatCard label="Flapping alerts" value={s.flappingAlerts} />
-            <StatCard label="Model handled" value={s.modelHandledIncidents ?? 0} hint={`${s.learnedPoliciesCount ?? 0} learned rules`} />
-            <StatCard label="Avg time to acknowledge" value={s.avgMttaMinutes != null ? `${s.avgMttaMinutes} min` : null} />
-            <StatCard label="Avg time to resolve" value={s.avgMttrMinutes != null ? `${s.avgMttrMinutes} min` : null} />
-          </div>
+          <>
+            <Funnel s={s} />
+            <div className="grid">
+              <StatCard label="Noise removed" value={`${s.reductionPct}%`} hint="1 - incidents / alerts" />
+              <StatCard label="Avg time to acknowledge" value={s.avgMttaMinutes != null ? `${s.avgMttaMinutes} min` : '—'} hint="human response only" />
+              <StatCard label="Avg time to resolve" value={s.avgMttrMinutes != null ? `${s.avgMttrMinutes} min` : '—'} hint="human response only" />
+            </div>
+          </>
         )
       )}
       <div className="card">
