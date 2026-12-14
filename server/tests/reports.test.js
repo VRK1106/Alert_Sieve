@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
@@ -92,4 +93,15 @@ test('stats summary computes avgMttaMinutes and avgMttrMinutes', async () => {
   const res = await request(app).get('/api/stats/summary').expect(200);
   assert.equal(res.body.avgMttaMinutes, 5);
   assert.equal(res.body.avgMttrMinutes, 20);
+});
+
+test('MTTA and MTTR leave out incidents the model acknowledged', async () => {
+  await Incident.create([
+    { title: 'human', service: 'a', firstSeen: new Date(0), lastSeen: new Date(0), status: 'resolved', ackedAt: new Date(10 * 60_000), resolvedAt: new Date(30 * 60_000) },
+    { title: 'model', service: 'b', firstSeen: new Date(0), lastSeen: new Date(0), status: 'resolved', handledBy: 'model', learnedPolicyId: new mongoose.Types.ObjectId(), ackedAt: new Date(0), resolvedAt: new Date(2 * 60_000) },
+  ]);
+
+  const res = await request(app).get('/api/stats/summary').expect(200);
+  assert.equal(res.body.avgMttaMinutes, 10);
+  assert.equal(res.body.avgMttrMinutes, 30);
 });

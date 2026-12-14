@@ -56,5 +56,5 @@ The model never takes over an incident a human is already working on, even if it
 - Signatures must match exactly. A renamed alert or a new `service` label starts from zero.
 - The model trusts the human's "noise" label. A careless operator can still teach it, but never for `critical`, and one "fixed" undoes it.
 - Demoting or forgetting a policy does not hand back incidents the model is already handling. The next alert that joins one does, or a human can resolve it as "fixed".
-- Model auto-acks have a near-zero ack time, which lowers the average MTTA on the Overview.
+- MTTA and MTTR on the Overview leave out incidents the model acknowledged, so they measure human response only.
 - No grace period before auto-resolve. If the alert fires again after the incident resolves, the model judges a new incident.

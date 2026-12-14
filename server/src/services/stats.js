@@ -24,6 +24,9 @@ export async function getSummary() {
     Incident.countDocuments({ handledBy: 'model' }),
     LearnedPolicy.countDocuments(),
     Incident.aggregate([
+      // Human response times only: skip incidents the model acknowledged itself.
+      // A handed-back incident counts again (its ack time was cleared on handback).
+      { $match: { $or: [{ learnedPolicyId: null }, { modelOverridden: true }] } },
       {
         $group: {
           _id: null,
