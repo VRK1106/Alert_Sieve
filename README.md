@@ -4,7 +4,7 @@
 
 When one thing breaks in production (say, the orders database), every service that depends on it starts failing too, and Prometheus Alertmanager sends dozens or hundreds of alerts about the same problem. On-call engineers get buried, start ignoring alerts, and miss the one that matters. This is called *alert fatigue*.
 
-AlertSieve is a MERN app that receives Alertmanager webhooks, stores each alert once, groups related alerts into incidents, detects flapping alerts, and ranks the noisiest alert rules with a suggested fix for each (for example, "add `for: 5m`").
+AlertSieve is a MERN app that receives Alertmanager webhooks, stores each alert once, groups related alerts into incidents, detects flapping alerts, and ranks the noisiest alert rules with a suggested fix for each (for example, "add `for: 5m`"). In the sample outage, 1,247 webhook alert entries become 174 stored alerts and 17 incidents.
 
 > New to alerting? Read [docs/HOW-ALERTS-WORK.md](docs/HOW-ALERTS-WORK.md) first.
 
@@ -12,12 +12,12 @@ AlertSieve is a MERN app that receives Alertmanager webhooks, stores each alert 
 
 - **Webhook ingest** for Prometheus Alertmanager (payload version 4), with validation and clear 400 errors.
 - **Idempotent storage**: Alertmanager re-sends the same alerts every few minutes; each alert occurrence is stored once (unique on fingerprint + startsAt).
-- **Incident grouping**: alerts from the same service within 5 minutes of an open incident join it; the sample storm goes from 174 alerts to 31 incidents (82.2% less noise). How it works: [docs/HOW-GROUPING-WORKS.md](docs/HOW-GROUPING-WORKS.md).
-- **Flap detection**: an alert that resolves and fires again 3+ times in 30 minutes is marked flapping and stops opening incidents. <!-- TODO (RK) -->
-- **Noisy-rule report**: per rule, fires, share that resolved by itself within 2 minutes, flap count, acknowledgement rate, a noise score and a suggested fix. <!-- TODO (RK) -->
-- **Incident lifecycle**: acknowledge and resolve from the UI; invalid moves return 409. MTTA and MTTR computed on the server, from human responses only (incidents the model acknowledged are left out). <!-- TODO (RK): MTTA/MTTR -->
+- **Incident grouping**: alerts from the same service within 5 minutes of an open incident join it. Grouping alone takes the sample storm from 174 alerts to 31 incidents; with flap detection it is 17 incidents (90.2% less noise). How it works: [docs/HOW-GROUPING-WORKS.md](docs/HOW-GROUPING-WORKS.md).
+- **Flap detection**: an alert that resolves and fires again 3+ times in 30 minutes is marked flapping and stops opening incidents (14 alerts in the sample storm).
+- **Noisy-rule report**: per rule, fires, share that resolved by itself within 2 minutes, flap count, acknowledgement rate, a color-coded noise score, a suggested fix, and the Prometheus rule lines that apply it, with a Copy button.
+- **Incident lifecycle**: acknowledge and resolve from the UI, one at a time or in bulk; invalid moves return 409. Filter by status and service; each alert shows its summary annotation, so you see why it fired. MTTA and MTTR are computed on the server from human responses only (incidents the model acknowledged are left out).
 - **Learned model**: when humans resolve an alert type as "noise" 3 times in a row (and 80% of the last 10), the model acknowledges future incidents of that type and resolves them when their alerts clear. It never handles critical incidents, hands an incident back when an unknown or critical alert joins it, and is demoted by one "fixed" resolve. Each decision shows its reason. How it works: [docs/HOW-THE-MODEL-WORKS.md](docs/HOW-THE-MODEL-WORKS.md).
-- **Overview**: raw alerts vs incidents and the % of noise removed, plus an alerts-per-minute chart.
+- **Overview**: a triage funnel (raw alerts, flapping suppressed, incidents, handled by the model, needs a human), the % of noise removed, MTTA, MTTR and an alerts-per-minute chart.
 - **Demo storm**: a realistic 174-alert database outage you can replay in one click.
 
 ## Tech stack
@@ -34,7 +34,7 @@ AlertSieve is a MERN app that receives Alertmanager webhooks, stores each alert 
 
 ```
 Prometheus ──alerts──> Alertmanager ──webhook POST──> Express API ──> MongoDB
-                                                         │              (alerts, alertEvents, incidents)
+                                                         │              (alerts, alertEvents, incidents, learnedpolicies)
                                                          └── REST ──> React dashboard
 ```
 
@@ -45,16 +45,16 @@ alertsieve/
 │   │   ├── app.js               # builds the Express app (used by server.js and tests)
 │   │   ├── server.js            # connects to MongoDB and starts listening
 │   │   ├── config/              # env settings, DB connection
-│   │   ├── models/              # Alert, AlertEvent, Incident (Mongoose)
+│   │   ├── models/              # Alert, AlertEvent, Incident, LearnedPolicy (Mongoose)
 │   │   ├── validation/          # zod schemas: Alertmanager payload, query params
 │   │   ├── middleware/          # validate(), notFound, central errorHandler
-│   │   ├── routes/              # ingest, incidents, reports/stats, demo (dev only)
-│   │   └── services/            # the logic: ingest, grouping, flap, noisyRules, stats, incidents
+│   │   ├── routes/              # ingest, incidents, reports/stats, learning, demo (dev only)
+│   │   └── services/            # the logic: ingest, grouping, flap, noisyRules, stats, incidents, learningModel
 │   ├── scripts/                 # generate-storm.js, replay.js
 │   └── tests/                   # API tests (Supertest)
-├── client/                      # React + Vite app (Overview, Incidents, Noisy rules)
+├── client/                      # React + Vite app (Overview, Incidents, Noisy rules, Learned model)
 ├── data/sample-storm.json       # 203 Alertmanager webhooks from a simulated outage
-├── docs/                        # alerting explainer, build order, screenshots
+├── docs/                        # how alerts, grouping and the learned model work; build order
 └── docker-compose.yml           # local MongoDB
 ```
 
@@ -110,9 +110,10 @@ npm run dev                   # http://localhost:5173
 ## Run the demo
 
 1. Open http://localhost:5173 and click **Replay demo storm** on the Overview page. Or, from `server/`, send it over real HTTP like Alertmanager would: `npm run replay -- --reset`
-2. Watch 1,247 alert entries collapse into 174 stored alerts and 31 incidents.
-3. Open **Incidents**, open the `orders-db` incident, acknowledge and resolve it.
-4. Open **Noisy rules** to see which rules to fix.
+2. Watch 1,247 alert entries collapse into 174 stored alerts and 17 incidents. The funnel's **Needs a human** box links to the open ones.
+3. Open **Incidents**, open the `orders-db` incident, read why each alert fired, then acknowledge it and **Resolve: fixed**.
+4. Open **Noisy rules** to see which rules to fix, and copy the rule lines for the top ones.
+5. To see the learned model act, resolve the three `batch-runner: NodeHighCPU` incidents with **Resolve: noise**, then click **Replay demo storm** again (without clearing data). The new `NodeHighCPU` incidents are handled by the model: acknowledged on arrival and resolved when their alerts clear, and each incident page shows why.
 
 To point a real Alertmanager at it:
 
@@ -132,15 +133,7 @@ npm test
 
 The tests start a throwaway in-memory MongoDB (it downloads a MongoDB binary the first time). If that download is blocked, use a MongoDB you already run: `TEST_MONGODB_URI=mongodb://localhost:27017/alertsieve-test npm test`. The tests delete everything in that database.
 
-Covered: ingest, idempotency, resolved updates, invalid payloads, bad JSON, incident list filters, ack/resolve, 409 on invalid moves, 400/404 on bad ids, and grouping (same service, 5-minute window, chains, severity, late and already-resolved alerts, resolved incidents not reused, duplicates, full storm replay). <!-- TODO (RK): add flap tests -->
-
-## Screenshots
-
-<!-- TODO (RK): add screenshots or a short GIF to docs/screenshots/ and link them here -->
-
-## AI development experience: Code0
-
-<!-- TODO (RK): 3 to 5 entries. Template in docs/BUILD-ORDER.md -->
+46 tests. Covered: ingest, idempotency, resolved updates, invalid payloads, bad JSON, incident list filters, ack/resolve, 409 on invalid moves, 400/404 on bad ids, grouping (same service, 5-minute window, chains, severity, late and already-resolved alerts, resolved incidents not reused, duplicates, full storm replay), flap detection, the noisy-rule report and its rule fixes, MTTA/MTTR, and every rule of the learned model (activation, demotion, never critical, handback, no takeover of human incidents, bulk actions need ids).
 
 ## Known limitations
 
@@ -148,4 +141,5 @@ Covered: ingest, idempotency, resolved updates, invalid payloads, bad JSON, inci
 - Two alerts for the same service arriving at exactly the same moment, with no open incident, can open two incidents (race condition). Rare with Alertmanager; a queue or a unique open-incident key would fix it.
 - Ingest handles alerts one by one; for very large volumes it should batch with `bulkWrite` and use a queue.
 - No login: anyone who can reach the API can acknowledge incidents and post webhooks. Alertmanager supports basic auth / bearer tokens on webhooks; adding that is the next step.
-- <!-- TODO (RK): add anything you find while testing -->
+- The "Lower severity or route to a ticket queue" suggestion looks at the acknowledgement rate only, so it can fire on symptom rules of a real outage (for example `HighLatencyP99` during the database cascade) whose incidents nobody acknowledged.
+- The learned model matches alert types exactly by `service` and `alertname`, and trusts the human's "noise" label. Its other limits are listed in [docs/HOW-THE-MODEL-WORKS.md](docs/HOW-THE-MODEL-WORKS.md).
