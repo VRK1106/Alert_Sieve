@@ -17,7 +17,7 @@ export const AUTO_RESOLVE_MS = 2 * 60 * 1000;
  */
 // Returns the plain-English fix and, when a rule change helps, the lines to put in
 // the Prometheus alert rule (the rule keeps its own expr).
-function pickSuggestion({ alertname, fires, autoResolvedShare, flapCount, ackRate }) {
+function pickSuggestion({ alertname, critical, fires, autoResolvedShare, flapCount, ackRate }) {
   const rule = (lines) => [`- alert: ${alertname}`, '  # keep your current expr', ...lines].join('\n');
   if (flapCount > 0) {
     return {
@@ -28,7 +28,9 @@ function pickSuggestion({ alertname, fires, autoResolvedShare, flapCount, ackRat
   if (autoResolvedShare >= 0.5) {
     return { suggestion: 'Add "for: 5m" so short spikes do not page', ruleFix: rule(['  for: 5m']) };
   }
-  if (fires >= 5 && ackRate < 0.2) {
+  // A critical rule nobody acknowledged is a missed page, not noise: never suggest
+  // lowering its severity.
+  if (fires >= 5 && ackRate < 0.2 && !critical) {
     return {
       suggestion: 'Lower severity or route to a ticket queue',
       ruleFix: rule(['  labels:', '    severity: info  # ticket, not page']),
@@ -83,6 +85,7 @@ export async function getNoisyRules({ from, to } = {}) {
         _id: '$alertname',
         fires: { $sum: 1 },
         services: { $addToSet: '$service' },
+        critical: { $max: { $eq: ['$severity', 'critical'] } },
         autoResolvedCount: { $sum: { $cond: ['$isAutoResolved', 1, 0] } },
         flapCount: { $sum: { $cond: ['$flapping', 1, 0] } },
         incidentIds: { $addToSet: '$incidentId' },
@@ -113,7 +116,7 @@ export async function getNoisyRules({ from, to } = {}) {
         ackRate,
       };
       const noiseScore = computeNoiseScore(metrics);
-      const { suggestion, ruleFix } = pickSuggestion({ alertname: row._id, ...metrics });
+      const { suggestion, ruleFix } = pickSuggestion({ alertname: row._id, critical: row.critical, ...metrics });
 
       return {
         alertname: row._id,

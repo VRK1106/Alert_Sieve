@@ -108,3 +108,25 @@ test('MTTA and MTTR leave out incidents the model acknowledged', async () => {
   assert.equal(res.body.avgMttaMinutes, 10);
   assert.equal(res.body.avgMttrMinutes, 30);
 });
+
+test('a critical rule nobody acknowledged is never told to lower its severity', async () => {
+  for (const m of [0, 10, 20, 30, 40]) {
+    await request(app)
+      .post('/api/ingest/alertmanager')
+      .send(webhook({
+        fingerprint: `db-${m}`,
+        startsAt: isoAt(m),
+        endsAt: isoAt(m + 5),
+        status: 'resolved',
+        labels: { alertname: 'DbConnectionErrors', service: 'orders-api', severity: 'critical' },
+      }))
+      .expect(202);
+  }
+
+  const res = await request(app).get('/api/reports/noisy-rules').expect(200);
+  const [rule] = res.body.items;
+  assert.equal(rule.fires, 5);
+  assert.equal(rule.ackRate, 0);
+  assert.equal(rule.suggestion, 'Looks actionable — keep current rule settings');
+  assert.equal(rule.ruleFix, null);
+});

@@ -141,5 +141,5 @@ The tests start a throwaway in-memory MongoDB (it downloads a MongoDB binary the
 - Two alerts for the same service arriving at exactly the same moment, with no open incident, can open two incidents (race condition). Rare with Alertmanager; a queue or a unique open-incident key would fix it.
 - Ingest handles alerts one by one; for very large volumes it should batch with `bulkWrite` and use a queue.
 - No login: anyone who can reach the API can acknowledge incidents and post webhooks. Alertmanager supports basic auth / bearer tokens on webhooks; adding that is the next step.
-- The "Lower severity or route to a ticket queue" suggestion looks at the acknowledgement rate only, so it can fire on symptom rules of a real outage (for example `HighLatencyP99` during the database cascade) whose incidents nobody acknowledged.
+- The "Lower severity or route to a ticket queue" suggestion is never made for critical rules, but it looks only at the acknowledgement rate, so it can still fire on warning-level symptom rules of a real outage (for example `HighLatencyP99` during the database cascade) that nobody acknowledged.
 - The learned model matches alert types exactly by `service` and `alertname`, and trusts the human's "noise" label. Its other limits are listed in [docs/HOW-THE-MODEL-WORKS.md](docs/HOW-THE-MODEL-WORKS.md).
