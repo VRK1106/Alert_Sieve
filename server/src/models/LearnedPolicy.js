@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 
-export const POLICY_STATUSES = ['learning', 'active'];
+const POLICY_STATUSES = ['learning', 'active'];
 // What a human said when resolving an incident.
-export const OUTCOMES = ['noise', 'fixed'];
+const OUTCOMES = ['noise', 'fixed'];
 
 // What the model has learned about one alert signature (service + alertname):
 // how often humans closed its incidents as noise. Only an "active" policy lets

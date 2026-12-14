@@ -21,8 +21,4 @@ export function StatCard({ label, value, hint }) {
   );
 }
 
-export function Todo({ children = '—' }) {
-  return <span className="todo">{children}</span>;
-}
-
 export const formatTime = (iso) => (iso ? new Date(iso).toLocaleString() : '-');
