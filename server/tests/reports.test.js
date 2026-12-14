@@ -57,6 +57,8 @@ test('noisy-rules report computes shares, flapCount, ackRate, score, and suggest
   assert.equal(items[0].ackRate, 0);
   assert.ok(items[0].noiseScore > items[1].noiseScore);
   assert.equal(items[0].suggestion, 'Add hysteresis or raise the threshold');
+  assert.match(items[0].ruleFix, /^- alert: NodeHighCPU\n/);
+  assert.match(items[0].ruleFix, /keep_firing_for: 5m/);
 
   // PostgresDown should rank second with ackRate = 1
   assert.equal(items[1].alertname, 'PostgresDown');
@@ -64,6 +66,7 @@ test('noisy-rules report computes shares, flapCount, ackRate, score, and suggest
   assert.equal(items[1].autoResolvedShare, 0);
   assert.equal(items[1].flapCount, 0);
   assert.equal(items[1].ackRate, 1);
+  assert.equal(items[1].ruleFix, null); // an actionable rule gets no rule change
 });
 
 test('stats summary computes avgMttaMinutes and avgMttrMinutes', async () => {

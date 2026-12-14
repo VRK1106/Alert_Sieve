@@ -27,17 +27,26 @@ export const AUTO_RESOLVE_MS = 2 * 60 * 1000;
  * ContainerMemoryNearLimit should land at the top; PostgresDown should not.
  * ===========================================================================================
  */
-function pickSuggestion({ fires, autoResolvedShare, flapCount, ackRate }) {
+// Returns the plain-English fix and, when a rule change helps, the lines to put in
+// the Prometheus alert rule (the rule keeps its own expr).
+function pickSuggestion({ alertname, fires, autoResolvedShare, flapCount, ackRate }) {
+  const rule = (lines) => [`- alert: ${alertname}`, '  # keep your current expr', ...lines].join('\n');
   if (flapCount > 0) {
-    return 'Add hysteresis or raise the threshold';
+    return {
+      suggestion: 'Add hysteresis or raise the threshold',
+      ruleFix: rule(['  for: 10m', '  keep_firing_for: 5m  # Prometheus 2.42+']),
+    };
   }
   if (autoResolvedShare >= 0.5) {
-    return 'Add "for: 5m" so short spikes do not page';
+    return { suggestion: 'Add "for: 5m" so short spikes do not page', ruleFix: rule(['  for: 5m']) };
   }
   if (fires >= 5 && ackRate < 0.2) {
-    return 'Lower severity or route to a ticket queue';
+    return {
+      suggestion: 'Lower severity or route to a ticket queue',
+      ruleFix: rule(['  labels:', '    severity: info  # ticket, not page']),
+    };
   }
-  return 'Looks actionable — keep current rule settings';
+  return { suggestion: 'Looks actionable — keep current rule settings', ruleFix: null };
 }
 
 function computeNoiseScore({ fires, autoResolvedShare, flapCount, ackRate }) {
@@ -116,7 +125,7 @@ export async function getNoisyRules({ from, to } = {}) {
         ackRate,
       };
       const noiseScore = computeNoiseScore(metrics);
-      const suggestion = pickSuggestion(metrics);
+      const { suggestion, ruleFix } = pickSuggestion({ alertname: row._id, ...metrics });
 
       return {
         alertname: row._id,
@@ -127,6 +136,7 @@ export async function getNoisyRules({ from, to } = {}) {
         ackRate,
         noiseScore,
         suggestion,
+        ruleFix,
       };
     })
     .sort((a, b) => b.noiseScore - a.noiseScore || b.fires - a.fires);

@@ -1,8 +1,29 @@
+import { useState } from 'react';
 import { api } from '../api/client.js';
 import { useApi } from '../api/useApi.js';
 import { ErrorBox, Loading, Todo } from '../components/ui.jsx';
 
 const pct = (share) => (share == null ? <Todo /> : `${Math.round(share * 100)}%`);
+
+// Red: fix first. Amber: worth a look. Grey: fine.
+const scoreLevel = (score) => (score >= 60 ? 'high' : score >= 30 ? 'medium' : 'low');
+
+function RuleFix({ text }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <div className="rule-fix">
+      <pre>{text}</pre>
+      <button className="secondary small" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+    </div>
+  );
+}
 
 export default function NoisyRules() {
   const { data, error, loading } = useApi(() => api.noisyRules());
@@ -38,8 +59,15 @@ export default function NoisyRules() {
                   <td>{pct(r.autoResolvedShare)}</td>
                   <td>{r.flapCount ?? <Todo />}</td>
                   <td>{pct(r.ackRate)}</td>
-                  <td>{r.noiseScore ?? <Todo />}</td>
-                  <td>{r.suggestion ?? <Todo />}</td>
+                  <td>
+                    {r.noiseScore == null ? <Todo /> : (
+                      <span className={`badge badge-score-${scoreLevel(r.noiseScore)}`}>{r.noiseScore}</span>
+                    )}
+                  </td>
+                  <td>
+                    {r.suggestion ?? <Todo />}
+                    {r.ruleFix && <RuleFix text={r.ruleFix} />}
+                  </td>
                 </tr>
               ))}
             </tbody>
