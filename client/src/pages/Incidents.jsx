@@ -9,6 +9,10 @@ export default function Incidents() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') || '';
   const service = params.get('service') || '';
+  return <IncidentList key={params.toString()} status={status} service={service} params={params} setParams={setParams} />;
+}
+
+function IncidentList({ status, service, params, setParams }) {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -23,7 +27,10 @@ export default function Incidents() {
     if (value) next.set(name, value);
     else next.delete(name);
     setParams(next);
-    setPage(1);
+  }
+
+  function goToPage(nextPage) {
+    setPage(nextPage);
     setSelected([]);
   }
 
@@ -86,7 +93,7 @@ export default function Incidents() {
         </p>
       )}
       <ErrorBox message={error || actionError} />
-      {loading && !data ? (
+      {loading ? (
         <Loading />
       ) : items.length === 0 ? (
         <p className="muted">No incidents. Replay the demo storm from the Overview page.</p>
@@ -96,7 +103,7 @@ export default function Incidents() {
             <table>
               <thead>
                 <tr>
-                  <th><input type="checkbox" checked={allSelected} onChange={toggleAll} /></th>
+                  <th><input type="checkbox" aria-label="Select all incidents on this page" checked={allSelected} onChange={toggleAll} /></th>
                   <th>Incident</th><th>Service</th><th>Severity</th><th>Status</th><th>Handled by</th><th>Alerts</th><th>Last seen</th>
                 </tr>
               </thead>
@@ -106,6 +113,7 @@ export default function Incidents() {
                     <td>
                       <input
                         type="checkbox"
+                        aria-label={`Select ${inc.title}`}
                         checked={selected.includes(inc._id)}
                         onChange={() => toggleOne(inc._id)}
                       />
@@ -126,9 +134,9 @@ export default function Incidents() {
               </tbody>
             </table>
             <div className="pager">
-              <button className="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+              <button className="secondary" disabled={busy || page <= 1} onClick={() => goToPage(page - 1)}>Previous</button>
               <span>Page {data.page} of {Math.max(1, data.pages)} ({data.total} incidents)</span>
-              <button className="secondary" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</button>
+              <button className="secondary" disabled={busy || page >= data.pages} onClick={() => goToPage(page + 1)}>Next</button>
             </div>
           </>
         )

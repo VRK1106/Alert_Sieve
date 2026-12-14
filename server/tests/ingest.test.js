@@ -20,6 +20,14 @@ test('accepts a valid webhook and stores the alert', async () => {
   assert.equal(alert.endsAt, null, 'year-1 endsAt means "still firing"');
 });
 
+test('falls back to warning for a severity that matches an inherited property', async () => {
+  const res = await request(app)
+    .post('/api/ingest/alertmanager')
+    .send(webhook({ labels: { severity: 'constructor' } }));
+  assert.equal(res.status, 202);
+  assert.equal((await Alert.findOne()).severity, 'warning');
+});
+
 test('is idempotent: the same alert sent twice is stored once', async () => {
   await request(app).post('/api/ingest/alertmanager').send(webhook());
   const res = await request(app).post('/api/ingest/alertmanager').send(webhook());

@@ -113,7 +113,7 @@ Errors always look like `{ "error": { "message": "...", "details": [ ... ] } }`.
 
 ## Setup
 
-You need **Node.js 22.9 or newer** (22 LTS is fine) and **MongoDB** (Docker, a local install, or a free MongoDB Atlas cluster).
+You need **Node.js 22.12 or newer** and **MongoDB** (Docker, a local install, or a free MongoDB Atlas cluster).
 
 ```bash
 # 1. MongoDB (skip if you use Atlas or a local install)
@@ -122,14 +122,16 @@ docker compose up -d
 # 2. API
 cd server
 cp .env.example .env          # change MONGODB_URI if you use Atlas
-npm install
+npm ci
 npm run dev                   # http://localhost:4000
 
 # 3. Frontend (new terminal)
 cd client
-npm install
+npm ci
 npm run dev                   # http://localhost:5173
 ```
+
+On Windows PowerShell, use `Copy-Item .env.example .env` in the server directory.
 
 ## Run the demo
 
@@ -155,9 +157,13 @@ cd server
 npm test
 ```
 
-The tests start a throwaway in-memory MongoDB (it downloads a MongoDB binary the first time). If that download is blocked, use a MongoDB you already run: `TEST_MONGODB_URI=mongodb://localhost:27017/alertsieve-test npm test`. The tests delete everything in that database.
+The tests start a throwaway MongoDB instance (they download a MongoDB binary the first time). If that download is blocked, point `TEST_MONGODB_URI` at a dedicated test database, such as `mongodb://localhost:27017/alertsieve-test`. The tests delete everything in that database.
 
-46 tests. Covered: ingest, idempotency, resolved updates, invalid payloads, bad JSON, incident list filters, ack/resolve, 409 on invalid moves, 400/404 on bad ids, grouping (same service, 5-minute window, chains, severity, late and already-resolved alerts, resolved incidents not reused, duplicates, full storm replay), flap detection, the noisy-rule report and its rule fixes, MTTA/MTTR, and every rule of the learned model (activation, demotion, never critical, handback, no takeover of human incidents, bulk actions need ids).
+To check that Vite can compile and bundle the React dashboard, run `npm run build` from `client/`.
+
+An Edge browser check used 21 incidents in a disposable MongoDB instance. Select-all picked the 20 visible rows. Moving to page 2, changing the status filter, and using browser Back each cleared the selection. A subsequent bulk acknowledgement sent only the selected incident ID, returned HTTP 200, and changed exactly one MongoDB document.
+
+The suite covers ingest, duplicate delivery, resolved updates, invalid payloads, severity fallback, malformed JSON, incident filters and lifecycle, grouping, full storm replay, flap detection, noisy-rule reports, response-time metrics, and learned-policy activation, demotion and handback.
 
 ### Bugs found and fixed
 
@@ -169,12 +175,25 @@ The tests start a throwaway in-memory MongoDB (it downloads a MongoDB binary the
 | The noisy-rules report told critical rules (`DbConnectionErrors`, `HighErrorRate`) to drop to `severity: info`, only because nobody had acknowledged them yet. | Reviewing the Noisy rules page after a replay. | No "lower severity" suggestion for critical rules. | `a critical rule nobody acknowledged is never told to lower its severity` |
 | The full storm replay test failed after flap detection was added: flapping alerts are stored but never join an incident. | Running `npm test`. | The test now expects every *non-flapping* alert to belong to an incident. | `replaying the sample storm gives far fewer incidents than alerts` |
 | On the Learned model page, the Forget button cell broke the table row's layout. | Checking the page in the browser. | Removed a flex class from the table cell. | none (layout only) |
+| A severity label such as `constructor` passed the normalization lookup and failed MongoDB schema validation. | Reviewing how arbitrary webhook labels map to supported severities. | Check for an explicit severity key and default unknown values to warning. | `falls back to warning for a severity that matches an inherited property` |
+| Bulk actions could include incidents selected on a previous page. Browser navigation between filters could also retain pagination and selection. | Tracing React state through the page controls and URL changes. | Clear selections on page changes and start a fresh list when the filter URL changes. | Edge check with 21 incidents covering page changes, filter changes, browser Back, and the IDs sent to the API. |
+
+## Code0 development experience
+
+Three assessment checks used the Code0 VS Code extension's indexed views. The checks below record the extension's contribution and the independent verification for each task.
+
+| Task | How Code0 helped | Independent verification and outcome |
+|---|---|---|
+| Find the replay and bulk-action endpoints | The Functions view surfaced the Express route inventory, including the sample replay and bulk acknowledgement endpoints. | Read `server/src/app.js` and the demo and incident routers to confirm their mounts and behavior. The full-storm integration test passed. The Edge check confirmed that bulk acknowledgement submitted one explicit ID, returned HTTP 200, and changed one document. |
+| Check the dashboard and API boundaries | The Graph view displayed indexed AlertSieve module relationships and helped locate the frontend and backend entry points. | Read `client/src/api/client.js`, `client/vite.config.js`, and the Express routes to confirm that the dashboard calls relative `/api` paths and Vite forwards them to Express during development. The Vite build and the live browser-to-API check passed. |
+| Review the assessment patch before publishing | Git Tree showed the working branch and the four changed files, including the severity fix and its regression test. | Compared the worktree against Git's diff and confirmed the default branch commit through GitHub. The patch covered documentation, paginated selection, and severity normalization. All 48 server tests and the frontend build passed. |
 
 ## Known limitations
 
 - Grouping is by `service` and time only; a cascade across services shows as several incidents (one per service).
 - Two alerts for the same service arriving at exactly the same moment, with no open incident, can open two incidents (race condition). Rare with Alertmanager; a queue or a unique open-incident key would fix it.
 - Ingest handles alerts one by one; for very large volumes it should batch with `bulkWrite` and use a queue.
+- Ingest writes the alert, events and incident updates separately. A database failure between writes can leave incomplete data, and duplicate delivery does not rebuild the missing records.
 - No login: anyone who can reach the API can acknowledge incidents and post webhooks. Alertmanager supports basic auth / bearer tokens on webhooks; adding that is the next step.
 - The "Lower severity or route to a ticket queue" suggestion is never made for critical rules, but it looks only at the acknowledgement rate, so it can still fire on warning-level symptom rules of a real outage (for example `HighLatencyP99` during the database cascade) that nobody acknowledged.
 - The learned model matches alert types exactly by `service` and `alertname`, and trusts the human's "noise" label. Its other limits are listed in [docs/HOW-THE-MODEL-WORKS.md](docs/HOW-THE-MODEL-WORKS.md).

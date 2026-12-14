@@ -17,7 +17,7 @@ export function normalizeAlert(raw) {
     fingerprint: raw.fingerprint,
     alertname: labels.alertname,
     service: labels.service || labels.job || 'unknown',
-    severity: SEVERITY_RANK[labels.severity] ? labels.severity : 'warning',
+    severity: Object.hasOwn(SEVERITY_RANK, labels.severity) ? labels.severity : 'warning',
     labels,
     annotations: raw.annotations || {},
     status: raw.status,
