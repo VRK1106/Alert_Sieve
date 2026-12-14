@@ -13,15 +13,43 @@ import { Alert, Incident } from '../models/index.js';
  * $subtract, then convert milliseconds to minutes and round to one decimal.
  * ===========================================================================================
  */
+const toMinutes = (ms) => (ms == null ? null : Math.round((ms / 60_000) * 10) / 10);
+
 export async function getSummary() {
-  const [rawAlerts, incidents, openIncidents, flappingAlerts] = await Promise.all([
+  const [rawAlerts, incidents, openIncidents, flappingAlerts, timingRows] = await Promise.all([
     Alert.countDocuments(),
     Incident.countDocuments(),
     Incident.countDocuments({ status: { $ne: 'resolved' } }),
     Alert.countDocuments({ flapping: true }),
+    Incident.aggregate([
+      {
+        $group: {
+          _id: null,
+          avgMttaMs: {
+            $avg: {
+              $cond: [
+                { $ne: ['$ackedAt', null] },
+                { $subtract: ['$ackedAt', '$firstSeen'] },
+                null,
+              ],
+            },
+          },
+          avgMttrMs: {
+            $avg: {
+              $cond: [
+                { $ne: ['$resolvedAt', null] },
+                { $subtract: ['$resolvedAt', '$firstSeen'] },
+                null,
+              ],
+            },
+          },
+        },
+      },
+    ]),
   ]);
 
   const reductionPct = rawAlerts === 0 ? 0 : Math.round((1 - incidents / rawAlerts) * 1000) / 10;
+  const timing = timingRows[0] || {};
 
   return {
     rawAlerts,
@@ -29,8 +57,8 @@ export async function getSummary() {
     openIncidents,
     flappingAlerts,
     reductionPct,
-    avgMttaMinutes: null, // TODO (RK)
-    avgMttrMinutes: null, // TODO (RK)
+    avgMttaMinutes: toMinutes(timing.avgMttaMs),
+    avgMttrMinutes: toMinutes(timing.avgMttrMs),
   };
 }
 

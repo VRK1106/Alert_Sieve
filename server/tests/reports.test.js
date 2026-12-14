@@ -64,3 +64,32 @@ test('noisy-rules report computes shares, flapCount, ackRate, score, and suggest
   assert.equal(items[1].flapCount, 0);
   assert.equal(items[1].ackRate, 1);
 });
+
+test('stats summary computes avgMttaMinutes and avgMttrMinutes', async () => {
+  await request(app)
+    .post('/api/ingest/alertmanager')
+    .send(webhook({
+      fingerprint: 'fp-1',
+      startsAt: isoAt(0),
+      status: 'firing',
+      labels: { alertname: 'PostgresDown', service: 'orders-db', severity: 'critical' },
+    }))
+    .expect(202);
+
+  const inc = await Incident.findOne({ service: 'orders-db' });
+  // Set deterministic timestamps relative to firstSeen (firstSeen + 5 min ack, firstSeen + 20 min resolve)
+  await Incident.updateOne(
+    { _id: inc._id },
+    {
+      $set: {
+        status: 'resolved',
+        ackedAt: new Date(inc.firstSeen.getTime() + 5 * 60_000),
+        resolvedAt: new Date(inc.firstSeen.getTime() + 20 * 60_000),
+      },
+    }
+  );
+
+  const res = await request(app).get('/api/stats/summary').expect(200);
+  assert.equal(res.body.avgMttaMinutes, 5);
+  assert.equal(res.body.avgMttrMinutes, 20);
+});
