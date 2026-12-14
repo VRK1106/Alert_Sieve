@@ -20,6 +20,30 @@ AlertSieve is a MERN app that receives Alertmanager webhooks, stores each alert 
 - **Overview**: a triage funnel (raw alerts, flapping suppressed, incidents, handled by the model, needs a human), the % of noise removed, MTTA, MTTR and an alerts-per-minute chart.
 - **Demo storm**: a realistic 174-alert database outage you can replay in one click.
 
+## Screenshots
+
+**Overview**: the sample storm as a triage funnel. 174 alerts become 17 incidents, and 16 still need a human.
+
+![Overview](docs/screenshots/overview.png)
+
+**Incidents**: open incidents, one per service for the database cascade. Click a service to filter.
+
+![Incidents](docs/screenshots/incidents.png)
+
+**Incident detail**: the alert timeline shows why each alert fired.
+
+![Incident detail](docs/screenshots/incident-detail.png)
+
+**Noisy rules**: the noisiest rules first, each with a fix and the Prometheus rule lines to copy.
+
+![Noisy rules](docs/screenshots/noisy-rules.png)
+
+**Learned model**: after three "noise" resolves, the model handles the next `NodeHighCPU` incident and says why.
+
+![Incident handled by the model](docs/screenshots/model-incident.png)
+
+![Learned model](docs/screenshots/learned-model.png)
+
 ## Tech stack
 
 | Layer | Tools |
