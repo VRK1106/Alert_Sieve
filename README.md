@@ -159,6 +159,17 @@ The tests start a throwaway in-memory MongoDB (it downloads a MongoDB binary the
 
 46 tests. Covered: ingest, idempotency, resolved updates, invalid payloads, bad JSON, incident list filters, ack/resolve, 409 on invalid moves, 400/404 on bad ids, grouping (same service, 5-minute window, chains, severity, late and already-resolved alerts, resolved incidents not reused, duplicates, full storm replay), flap detection, the noisy-rule report and its rule fixes, MTTA/MTTR, and every rule of the learned model (activation, demotion, never critical, handback, no takeover of human incidents, bulk actions need ids).
 
+### Bugs found and fixed
+
+| Bug | How it was found | Fix | Regression test |
+|---|---|---|---|
+| In the first version of the learned model, `POST /api/incidents/bulk-resolve` with no ids resolved every open incident and taught the model to auto-handle each alert type, including the critical `PostgresDown`. | Reading the bulk endpoint: an empty `ids` list dropped the id filter. | Bulk actions need 1 to 100 explicit ids; the model never handles critical incidents and needs 3 "noise" resolves in a row. | `bulk actions require explicit ids`, `a critical alert of an active signature is never auto-handled` |
+| The first version also took over incidents a human was already working on, as soon as any policy matched. | Tracing the auto-resolve path. | The model only acts on incidents no human has touched. | `an open manual incident is not taken over when its policy becomes active` |
+| Incidents the model acknowledged counted in MTTA, so human response looked faster than it was. | Reviewing the stats query: a model ack happens the moment the incident opens, so its ack time is near zero. | MTTA and MTTR leave out model-acknowledged incidents. | `MTTA and MTTR leave out incidents the model acknowledged` |
+| The noisy-rules report told critical rules (`DbConnectionErrors`, `HighErrorRate`) to drop to `severity: info`, only because nobody had acknowledged them yet. | Reviewing the Noisy rules page after a replay. | No "lower severity" suggestion for critical rules. | `a critical rule nobody acknowledged is never told to lower its severity` |
+| The full storm replay test failed after flap detection was added: flapping alerts are stored but never join an incident. | Running `npm test`. | The test now expects every *non-flapping* alert to belong to an incident. | `replaying the sample storm gives far fewer incidents than alerts` |
+| On the Learned model page, the Forget button cell broke the table row's layout. | Checking the page in the browser. | Removed a flex class from the table cell. | none (layout only) |
+
 ## Known limitations
 
 - Grouping is by `service` and time only; a cascade across services shows as several incidents (one per service).
