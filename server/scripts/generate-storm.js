@@ -45,12 +45,31 @@ function fingerprint(labels) {
 const BASE_LABELS = { cluster: 'prod-ap-south-1', env: 'production' };
 const occurrences = [];
 
+// What each rule's alert says, as a Prometheus rule's `summary` annotation would.
+const SUMMARIES = {
+  PostgresConnectionsExhausted: 'All 200 database connections are in use',
+  PostgresReplicationLag: 'Replica is more than 30 s behind the primary',
+  DbConnectionErrors: 'Cannot open connections to orders-db',
+  HighErrorRate: 'More than 5% of requests fail',
+  HighLatencyP99: 'p99 latency above 2 s for 5 minutes',
+  KubePodCrashLooping: 'Pod restarted more than 3 times in 10 minutes',
+  UpstreamOrdersApiErrors: 'Calls to orders-api fail',
+  Http5xxRate: 'More than 5% of page requests return 5xx',
+  SlowPageLoad: 'Checkout page takes more than 4 s to load',
+  QueueBacklog: 'More than 10,000 messages waiting in the queue',
+  JobFailures: 'Notification jobs are failing',
+  RetryQueueGrowing: 'Retry queue keeps growing',
+  SyntheticCheckFailed: 'Synthetic checkout check failed',
+  BackupJobSlow: 'Nightly backup is running 2x longer than usual',
+  DiskUsageHigh: 'Disk is more than 85% full',
+};
+
 function addAlert({ alertname, service, severity, team, extra = {}, start, end, summary }) {
   const labels = { ...BASE_LABELS, alertname, service, severity, team, ...extra };
   occurrences.push({
     labels,
     annotations: {
-      summary: summary || `${alertname} on ${service}`,
+      summary: summary || SUMMARIES[alertname] || `${alertname} on ${service}`,
       runbook_url: `https://runbooks.example.com/${alertname.toLowerCase()}`,
     },
     fingerprint: fingerprint(labels),

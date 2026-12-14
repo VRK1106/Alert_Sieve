@@ -70,7 +70,10 @@ export default function IncidentDetail() {
             {inc.alerts.map((a) => (
               <tr key={a._id}>
                 <td>{formatTime(a.startsAt)}</td>
-                <td>{a.alertname}{a.flapping && <span className="badge badge-flapping">flapping</span>}</td>
+                <td>
+                  {a.alertname}{a.flapping && <span className="badge badge-flapping">flapping</span>}
+                  {a.annotations?.summary && <div className="muted small">{a.annotations.summary}</div>}
+                </td>
                 <td className="muted small">{a.labels?.pod || a.labels?.instance || a.labels?.probe_region || a.service}</td>
                 <td><Badge value={a.severity} /></td>
                 <td><Badge value={a.status} /></td>
