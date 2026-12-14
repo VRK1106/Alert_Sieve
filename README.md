@@ -15,7 +15,8 @@ AlertSieve is a MERN app that receives Alertmanager webhooks, stores each alert 
 - **Incident grouping**: alerts from the same service within 5 minutes of an open incident join it; the sample storm goes from 174 alerts to 31 incidents (82.2% less noise). How it works: [docs/HOW-GROUPING-WORKS.md](docs/HOW-GROUPING-WORKS.md).
 - **Flap detection**: an alert that resolves and fires again 3+ times in 30 minutes is marked flapping and stops opening incidents. <!-- TODO (RK) -->
 - **Noisy-rule report**: per rule, fires, share that resolved by itself within 2 minutes, flap count, acknowledgement rate, a noise score and a suggested fix. <!-- TODO (RK) -->
-- **Incident lifecycle**: acknowledge and resolve from the UI; invalid moves return 409. MTTA and MTTR computed on the server. <!-- TODO (RK): MTTA/MTTR -->
+- **Incident lifecycle**: acknowledge and resolve from the UI; invalid moves return 409. MTTA and MTTR computed on the server, from human responses only (incidents the model acknowledged are left out). <!-- TODO (RK): MTTA/MTTR -->
+- **Learned model**: when humans resolve an alert type as "noise" 3 times in a row (and 80% of the last 10), the model acknowledges future incidents of that type and resolves them when their alerts clear. It never handles critical incidents, hands an incident back when an unknown or critical alert joins it, and is demoted by one "fixed" resolve. Each decision shows its reason. How it works: [docs/HOW-THE-MODEL-WORKS.md](docs/HOW-THE-MODEL-WORKS.md).
 - **Overview**: raw alerts vs incidents and the % of noise removed, plus an alerts-per-minute chart.
 - **Demo storm**: a realistic 174-alert database outage you can replay in one click.
 
@@ -63,7 +64,8 @@ alertsieve/
 |---|---|---|
 | `alerts` | fingerprint, alertname, service, severity, labels, status, startsAt, endsAt, incidentId, flapping | unique (fingerprint, startsAt); (service, startsAt); (alertname, startsAt) |
 | `alertEvents` | fingerprint, alertname, status, at | (fingerprint, at); TTL 30 days on `at` |
-| `incidents` | title, service, severity, status, firstSeen, lastSeen, alertCount, ackedAt, resolvedAt | (status, lastSeen); (service, status, lastSeen) |
+| `incidents` | title, service, severity, status, firstSeen, lastSeen, alertCount, ackedAt, resolvedAt, handledBy, humanTouched, resolveReason, modelReason, modelOverridden | (status, lastSeen); (service, status, lastSeen) |
+| `learnedpolicies` | signature, service, alertname, status, recentOutcomes, noiseCount, fixedCount, timesApplied | unique (signature); (service, alertname) |
 
 ### API
 
@@ -73,9 +75,12 @@ alertsieve/
 | `GET /api/incidents?status=&service=&page=&limit=` | Lists incidents, newest first, with paging. |
 | `GET /api/incidents/:id` | One incident with its alert timeline. |
 | `PATCH /api/incidents/:id/ack` | open → acknowledged. 409 otherwise. |
-| `PATCH /api/incidents/:id/resolve` | open/acknowledged → resolved. 409 if already resolved. |
-| `GET /api/reports/noisy-rules?from=&to=` | Noisy-rule report. |
-| `GET /api/stats/summary` | Raw alerts, incidents, reduction %, MTTA, MTTR. |
+| `PATCH /api/incidents/:id/resolve` | open/acknowledged → resolved. Body `{ "reason": "noise" \| "fixed" }`, default `fixed`. 409 if already resolved. |
+| `POST /api/incidents/bulk-ack`, `bulk-resolve` | Body `{ "ids": [...] }` (1 to 100, required), plus `reason` for resolve. |
+| `GET /api/learning/policies` | Learned policies with status and recent noise share. |
+| `DELETE /api/learning/policies/:id` | Forget a policy. |
+| `GET /api/reports/noisy-rules?from=&to=` | Noisy-rule report, with a suggested fix and a Prometheus rule snippet (`ruleFix`) for each rule. |
+| `GET /api/stats/summary` | Raw alerts, flapping alerts, incidents, model-handled and unacknowledged incidents, reduction %, MTTA, MTTR. |
 | `GET /api/stats/alerts-per-minute` | Data for the Overview chart. |
 | `GET /api/health` | API and database status. |
 | `POST /api/demo/replay`, `DELETE /api/demo/data` | Development only: replay the sample storm, clear all data. |
