@@ -1,17 +1,10 @@
 import { Alert, Incident, LearnedPolicy } from '../models/index.js';
 
 /**
- * Numbers for the Overview page.
- *
- * rawAlerts, incidents and reductionPct work now.
- *
- * ============================== TODO (RK, build with Code0) ==============================
- * avgMttaMinutes and avgMttrMinutes are PLACEHOLDERS (null).
- *   MTTA = mean time to acknowledge = average of (ackedAt - firstSeen) over incidents with ackedAt
- *   MTTR = mean time to resolve     = average of (resolvedAt - firstSeen) over resolved incidents
- * Do it on the server with one Incident.aggregate([...]) using $group and $avg on
- * $subtract, then convert milliseconds to minutes and round to one decimal.
- * ===========================================================================================
+ * Numbers for the Overview page: alert and incident counts, the share of noise
+ * removed, and MTTA / MTTR: the average minutes from firstSeen to ackedAt /
+ * resolvedAt, computed in one aggregation. MTTA and MTTR count human responses
+ * only (see the $match below).
  */
 const toMinutes = (ms) => (ms == null ? null : Math.round((ms / 60_000) * 10) / 10);
 

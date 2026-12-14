@@ -15,13 +15,13 @@ export function StatCard({ label, value, hint }) {
   return (
     <div className="card stat">
       <div className="stat-label">{label}</div>
-      <div className="stat-value">{value ?? <span className="todo">not built yet</span>}</div>
+      <div className="stat-value">{value ?? '—'}</div>
       {hint && <div className="muted small">{hint}</div>}
     </div>
   );
 }
 
-export function Todo({ children = 'not built yet' }) {
+export function Todo({ children = '—' }) {
   return <span className="todo">{children}</span>;
 }
 

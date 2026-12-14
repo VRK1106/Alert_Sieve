@@ -3,29 +3,17 @@ import { Alert } from '../models/index.js';
 export const AUTO_RESOLVE_MS = 2 * 60 * 1000;
 
 /**
- * Builds the "noisy rules" report: one row per alert rule (alertname), worst first,
- * each with a suggested fix.
+ * Builds the "noisy rules" report: one row per alert rule (alertname), worst first.
  *
- * ============================== TODO (RK, build with Code0) ==============================
- * PLACEHOLDER: only counts how many times each rule fired. The other columns come back
- * as null and the page shows "not built yet".
- *
- * Fields to fill for each alertname, inside ONE aggregation pipeline on `alerts`:
- *   fires              how many occurrences                          (done below)
+ * One aggregation on `alerts` computes, per rule:
+ *   fires              how many occurrences
  *   autoResolvedShare  share (0..1) that resolved within AUTO_RESOLVE_MS of startsAt
- *                      hint: $subtract endsAt - startsAt, then $cond inside $sum
- *   flapCount          how many occurrences were marked flapping: true
- *   ackRate            share of this rule's incidents that a human acknowledged
- *                      hint: $lookup into `incidents` on incidentId, count ackedAt != null
- *   noiseScore         your own 0..100 score combining the above (explain your weights)
- *   suggestion         plain-English fix, decided in JavaScript after the pipeline, e.g.
- *                        mostly auto-resolves   -> 'Add "for: 5m" so short spikes do not page'
- *                        flapping               -> 'Add hysteresis or raise the threshold'
- *                        fires a lot, never acked -> 'Lower severity or route to a ticket queue'
+ *   flapCount          how many occurrences were marked flapping
+ *   ackRate            share of the rule's incidents that someone acknowledged
+ * JavaScript then adds a 0..100 noiseScore (weights in computeNoiseScore), a
+ * plain-English suggestion and, when a rule change helps, a Prometheus rule fix.
  *
- * Sort by noiseScore descending. Check against the sample storm: NodeHighCPU and
- * ContainerMemoryNearLimit should land at the top; PostgresDown should not.
- * ===========================================================================================
+ * In the sample storm, NodeHighCPU and ContainerMemoryNearLimit rank at the top.
  */
 // Returns the plain-English fix and, when a rule change helps, the lines to put in
 // the Prometheus alert rule (the rule keeps its own expr).
