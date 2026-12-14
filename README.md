@@ -78,7 +78,7 @@ alertsieve/
 │   └── tests/                   # API tests (Supertest)
 ├── client/                      # React + Vite app (Overview, Incidents, Noisy rules, Learned model)
 ├── data/sample-storm.json       # 203 Alertmanager webhooks from a simulated outage
-├── docs/                        # how alerts, grouping and the learned model work; build order
+├── docs/                        # how alerts, grouping and the learned model work; screenshots
 └── docker-compose.yml           # local MongoDB
 ```
 

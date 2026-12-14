@@ -1,6 +1,6 @@
 # How alerts work, in plain words
 
-You need this to explain AlertSieve in the interview. It takes about 15 minutes to read.
+A short primer on Prometheus alerting for readers new to it, and the sample storm AlertSieve ships with.
 
 ## The pieces
 
@@ -20,7 +20,7 @@ You need this to explain AlertSieve in the interview. It takes about 15 minutes 
 4. **Alertmanager** receives the alerts from Prometheus and decides who to tell. It groups alerts (for example by `alertname` and `service`), waits a little (`group_wait`, e.g. 30 s) to collect more, then sends **one notification** to a receiver: Slack, PagerDuty, email, or a **webhook** (an HTTP POST with JSON). It re-sends the group every `group_interval` (e.g. 5 min) while it is still firing, and once more when the alerts resolve.
 5. **AlertSieve is a webhook receiver.** Alertmanager POSTs to `/api/ingest/alertmanager`.
 
-## Words you will use
+## Words used in this project
 
 | Word | Meaning |
 |---|---|
@@ -57,12 +57,3 @@ A made-up but realistic morning, as the 203 webhooks Alertmanager would have sen
 - **Three unrelated warnings:** a certificate expiring soon, a slow backup job, high disk use on the logging server.
 
 In total: 1,247 alert entries across the webhooks, but only 174 real alert occurrences (154 different fingerprints). The rest are repeats.
-
-## Interview questions to be ready for
-
-- Why is the unique key (fingerprint, startsAt) and not just fingerprint?
-- What happens if Alertmanager sends the same webhook twice? (Nothing new is stored: show the idempotency test.)
-- Why 5 minutes for grouping? What breaks if it's 30 seconds? 2 hours?
-- What does `for: 5m` change, and what's the cost? (Fewer false alerts, but real problems page 5 minutes later.)
-- How would you group the whole database cascade into ONE incident? (Shared `cluster` label + time window, or a service dependency map.)
-- Where does this stop scaling? (One `findOne` per alert; would batch with `bulkWrite` and use a queue.)

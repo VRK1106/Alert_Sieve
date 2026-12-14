@@ -1,7 +1,4 @@
-// Tests for YOUR flap detection (src/services/flap.js). They are marked `todo` so they
-// show up in the test output without failing. When you build flap.js, write the body
-// of each test and remove `{ todo: true }`.
-// Tip: ask Code0 to draft these, then check every expected number yourself.
+// Tests for flap detection (src/services/flap.js).
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
