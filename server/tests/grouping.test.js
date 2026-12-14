@@ -108,6 +108,6 @@ test('replaying the sample storm gives far fewer incidents than alerts', async (
   for (const service of ['orders-db', 'orders-api', 'payments-api', 'checkout-web', 'inventory-api', 'notification-worker']) {
     assert.equal(await Incident.countDocuments({ service }), 1, `${service} should have exactly one incident`);
   }
-  // Every stored alert belongs to an incident.
-  assert.equal(await Alert.countDocuments({ incidentId: null }), 0);
+  // Every non-flapping stored alert belongs to an incident.
+  assert.equal(await Alert.countDocuments({ incidentId: null, flapping: false }), 0);
 });

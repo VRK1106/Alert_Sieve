@@ -29,6 +29,14 @@ export const FLAP_THRESHOLD = 3;
  * ===========================================================================================
  */
 export async function isFlapping(fingerprint, at) {
-  // PLACEHOLDER: replace with the window count described above (you will query AlertEvent).
-  return false;
+  const atDate = at instanceof Date ? at : new Date(at);
+  const windowStart = new Date(atDate.getTime() - FLAP_WINDOW_MS);
+
+  const resolvedCount = await AlertEvent.countDocuments({
+    fingerprint,
+    status: 'resolved',
+    at: { $gte: windowStart, $lte: atDate },
+  });
+
+  return resolvedCount >= FLAP_THRESHOLD;
 }
