@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Alert, AlertEvent, Incident } from '../models/index.js';
+import { Alert, AlertEvent, Incident, LearnedPolicy } from '../models/index.js';
 import { loadStorm } from '../services/replay.js';
 import { ingestWebhook } from '../services/ingest.js';
 
@@ -17,9 +17,14 @@ router.post('/replay', async (_req, res) => {
   res.json(totals);
 });
 
-// Clears all data so the replay can start fresh.
+// Clears all data, learned policies included, so the replay can start fresh.
 router.delete('/data', async (_req, res) => {
-  await Promise.all([Alert.deleteMany({}), AlertEvent.deleteMany({}), Incident.deleteMany({})]);
+  await Promise.all([
+    Alert.deleteMany({}),
+    AlertEvent.deleteMany({}),
+    Incident.deleteMany({}),
+    LearnedPolicy.deleteMany({}),
+  ]);
   res.status(204).end();
 });
 

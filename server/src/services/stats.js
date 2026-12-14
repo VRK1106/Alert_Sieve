@@ -1,4 +1,4 @@
-import { Alert, Incident } from '../models/index.js';
+import { Alert, Incident, LearnedPolicy } from '../models/index.js';
 
 /**
  * Numbers for the Overview page.
@@ -16,11 +16,13 @@ import { Alert, Incident } from '../models/index.js';
 const toMinutes = (ms) => (ms == null ? null : Math.round((ms / 60_000) * 10) / 10);
 
 export async function getSummary() {
-  const [rawAlerts, incidents, openIncidents, flappingAlerts, timingRows] = await Promise.all([
+  const [rawAlerts, incidents, openIncidents, flappingAlerts, modelHandledIncidents, learnedPoliciesCount, timingRows] = await Promise.all([
     Alert.countDocuments(),
     Incident.countDocuments(),
     Incident.countDocuments({ status: { $ne: 'resolved' } }),
     Alert.countDocuments({ flapping: true }),
+    Incident.countDocuments({ handledBy: 'model' }),
+    LearnedPolicy.countDocuments(),
     Incident.aggregate([
       {
         $group: {
@@ -56,6 +58,8 @@ export async function getSummary() {
     incidents,
     openIncidents,
     flappingAlerts,
+    modelHandledIncidents,
+    learnedPoliciesCount,
     reductionPct,
     avgMttaMinutes: toMinutes(timing.avgMttaMs),
     avgMttrMinutes: toMinutes(timing.avgMttrMs),

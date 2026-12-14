@@ -56,6 +56,7 @@ export default function Overview() {
             <StatCard label="Incidents" value={s.incidents} hint={`${s.openIncidents} still open`} />
             <StatCard label="Noise removed" value={`${s.reductionPct}%`} hint="1 - incidents / alerts" />
             <StatCard label="Flapping alerts" value={s.flappingAlerts} />
+            <StatCard label="Model handled" value={s.modelHandledIncidents ?? 0} hint={`${s.learnedPoliciesCount ?? 0} learned rules`} />
             <StatCard label="Avg time to acknowledge" value={s.avgMttaMinutes != null ? `${s.avgMttaMinutes} min` : null} />
             <StatCard label="Avg time to resolve" value={s.avgMttrMinutes != null ? `${s.avgMttrMinutes} min` : null} />
           </div>

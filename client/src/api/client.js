@@ -23,7 +23,13 @@ export const api = {
   },
   incident: (id) => request(`/incidents/${id}`),
   acknowledge: (id) => request(`/incidents/${id}/ack`, { method: 'PATCH' }),
-  resolve: (id) => request(`/incidents/${id}/resolve`, { method: 'PATCH' }),
+  // reason: 'noise' (nothing needed doing, teaches the model) or 'fixed' (real work was needed)
+  resolve: (id, reason) => request(`/incidents/${id}/resolve`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+  bulkAcknowledge: (ids) => request('/incidents/bulk-ack', { method: 'POST', body: JSON.stringify({ ids }) }),
+  bulkResolve: (ids, reason) =>
+    request('/incidents/bulk-resolve', { method: 'POST', body: JSON.stringify({ ids, reason }) }),
+  learnedPolicies: () => request('/learning/policies'),
+  deletePolicy: (id) => request(`/learning/policies/${id}`, { method: 'DELETE' }),
   noisyRules: () => request('/reports/noisy-rules'),
   replayDemo: () => request('/demo/replay', { method: 'POST' }),
   resetDemo: () => request('/demo/data', { method: 'DELETE' }),

@@ -9,10 +9,10 @@ export default function IncidentDetail() {
   const { data: inc, error, loading, reload } = useApi(() => api.incident(id), [id]);
   const [actionError, setActionError] = useState(null);
 
-  async function act(action) {
+  async function act(action, ...args) {
     setActionError(null);
     try {
-      await action(id);
+      await action(id, ...args);
       await reload();
     } catch (err) {
       setActionError(err.message);
@@ -30,10 +30,26 @@ export default function IncidentDetail() {
         <h1>{inc.title}</h1>
         <div className="actions">
           <button onClick={() => act(api.acknowledge)} disabled={inc.status !== 'open'}>Acknowledge</button>
-          <button onClick={() => act(api.resolve)} disabled={inc.status === 'resolved'}>Resolve</button>
+          <button onClick={() => act(api.resolve, 'fixed')} disabled={inc.status === 'resolved'}>
+            Resolve: fixed
+          </button>
+          <button
+            className="secondary"
+            title="Nothing needed doing. After 3 in a row, the model handles this alert type (never critical)."
+            onClick={() => act(api.resolve, 'noise')}
+            disabled={inc.status === 'resolved'}
+          >
+            Resolve: noise
+          </button>
         </div>
       </div>
       <ErrorBox message={actionError} />
+      {inc.modelReason && (
+        <div className="card model-note">
+          <strong>{inc.modelOverridden ? 'Handed back by the model' : 'Handled by the model'}</strong>
+          <span>{inc.modelReason}</span>
+        </div>
+      )}
       <div className="grid">
         <div className="card"><div className="stat-label">Status</div><Badge value={inc.status} /></div>
         <div className="card"><div className="stat-label">Severity</div><Badge value={inc.severity} /></div>
@@ -41,6 +57,8 @@ export default function IncidentDetail() {
         <div className="card"><div className="stat-label">First seen</div>{formatTime(inc.firstSeen)}</div>
         <div className="card"><div className="stat-label">Acknowledged</div>{formatTime(inc.ackedAt)}</div>
         <div className="card"><div className="stat-label">Resolved</div>{formatTime(inc.resolvedAt)}</div>
+        <div className="card"><div className="stat-label">Handled by</div>{inc.handledBy === 'model' ? 'Model' : 'Manual'}</div>
+        {inc.resolveReason && <div className="card"><div className="stat-label">Resolved as</div>{inc.resolveReason}</div>}
       </div>
       <div className="card">
         <h2>Alert timeline</h2>

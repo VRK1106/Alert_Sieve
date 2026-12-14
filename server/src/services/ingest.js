@@ -1,6 +1,7 @@
 import { Alert, AlertEvent, SEVERITY_RANK } from '../models/index.js';
 import { assignToIncident } from './grouping.js';
 import { isFlapping } from './flap.js';
+import { applyModel, onAlertResolved } from './learningModel.js';
 
 // Alertmanager uses year 1 ("0001-01-01T00:00:00Z") to mean "no end time yet".
 function parseEndsAt(value) {
@@ -71,7 +72,11 @@ export async function ingestWebhook(payload) {
       }
 
       const incident = await assignToIncident(doc);
-      if (incident) counts.grouped += 1;
+      if (incident) {
+        counts.grouped += 1;
+        await applyModel(incident._id);
+        if (doc.status === 'resolved') await onAlertResolved(incident._id);
+      }
       continue;
     }
 
@@ -85,6 +90,9 @@ export async function ingestWebhook(payload) {
         status: 'resolved',
         at: existing.endsAt || new Date(),
       });
+      if (existing.incidentId) {
+        await onAlertResolved(existing.incidentId);
+      }
       counts.updated += 1;
       continue;
     }
