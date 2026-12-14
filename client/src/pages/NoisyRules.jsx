@@ -13,8 +13,7 @@ export default function NoisyRules() {
         <h1>Noisy rules</h1>
       </div>
       <p className="muted">
-        Alert rules ranked by how much noise they make, with a suggested fix for each. Columns marked
-        "not built yet" come from the scoring you build in <code>server/src/services/noisyRules.js</code>.
+        Alert rules ranked by how much noise they make, with a suggested fix for each.
       </p>
       <ErrorBox message={error} />
       {loading && !data ? (
