@@ -64,7 +64,7 @@ export default function LearnedModel() {
                   <td>{p.timesApplied}</td>
                   <td className="small">{p.lastAppliedAt ? formatTime(p.lastAppliedAt) : '—'}</td>
                   <td className="small muted">{p.statusReason || '—'}</td>
-                  <td className="actions">
+                  <td>
                     <button className="secondary" disabled={busyId === p._id} onClick={() => run(p._id, () => api.deletePolicy(p._id))}>
                       Forget
                     </button>
